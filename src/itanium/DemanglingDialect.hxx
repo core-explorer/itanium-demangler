@@ -169,6 +169,7 @@ struct DemanglingDialect {
 	bool hide_vendor_suffix = false;
 	bool resolve_function_signatures = true;
 	bool relative_names = false;
+	bool hide_requirements = false;
 	friend bool operator==(const DemanglingDialect& a, const DemanglingDialect& b) = default;
 };
 

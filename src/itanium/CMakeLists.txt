@@ -24,10 +24,7 @@ settings(swartalf-demangle-itaniumlib)
 add_library(swartalf::demangle-itanium ALIAS swartalf-demangle-itaniumlib)
 target_link_libraries(swartalf-demangle-itaniumlib PUBLIC swartalf::util  swartalf::cli swartalf::deco)
 
-
-
 add_library(swartalf-demanglelib STATIC 
-ItaniumDemangler.cxx
 Base36.cxx
 FiltAnalyzer.cxx
 )
@@ -36,10 +33,7 @@ settings(swartalf-demanglelib)
 add_library(swartalf::demangle ALIAS swartalf-demanglelib)
 target_link_libraries(swartalf-demanglelib PUBLIC swartalf::util  swartalf::demangle-itanium swartalf::cli swartalf::deco)
 
-
-
 add_library(swartalf-filt OBJECT 
-
 FiltArgs.cxx
 FiltApp.cxx
 )

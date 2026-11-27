@@ -31,6 +31,7 @@ ArgParser makeFiltParser() {
 	parser.option(o(pack), "-P", "preserve packs in output");
 	parser.option(o(return_), "-R", "do not show return types in output");
 	parser.option(o(expression), "-X", "do not show expressions");
+	parser.option(o(requires_), "-Q", "do not show requirements");
 	parser.option(o(trailing), "-t", "show trailing return types in output");
 	parser.option(o(function_signature), "-F", "do not show function signatures in output");
 	parser.option(o(category), "-o", "category (default is mangled_name)", required);

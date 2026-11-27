@@ -29,6 +29,7 @@ enum class OptionName : uint8_t {
 	function_signature,
 	terminal_width,
 	relative,
+	requires_,
 	number_of_options
 
 };
@@ -85,6 +86,8 @@ constexpr std::string_view to_string_view(OptionName name) {
 		return "terminal-width";
 	case OptionName::relative:
 		return "relative";
+	case OptionName::requires_:
+		return "requires";
 	default:
 		return "invalid-option";
 	}

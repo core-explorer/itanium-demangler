@@ -76,7 +76,6 @@ enum class ProductionType : uint8_t {
 	const_type,
 	volatile_type,
 	bind_expression,
-	function_signature,
 	vtable,
 	construction_vtable,
 	typeinfo,
@@ -129,7 +128,8 @@ enum class ProductionType : uint8_t {
 	global_sub_for_mangled_name,
 	any_mangled_name,
 	overload_set,
-	constrained_friend
+	constrained_friend,
+	template_parameter_object
 };
 
 std::string_view to_string_view(ProductionType);

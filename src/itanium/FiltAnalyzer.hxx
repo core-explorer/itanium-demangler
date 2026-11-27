@@ -30,6 +30,7 @@ struct FiltAnalyzerConfig {
 	bool check = false;
 	bool trailing = false;
 	bool expression = false;
+	bool hide_requires = false;
 	unsigned length = 100000;
 	unsigned function_params = 100;
 	unsigned template_params = 100;

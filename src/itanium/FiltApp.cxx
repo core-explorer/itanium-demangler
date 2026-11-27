@@ -77,6 +77,9 @@ int FiltApp::run(const ParsingResult& parseResult) {
 		case OptionName::short_:
 			config.short_names = true;
 			break;
+		case OptionName::requires_:
+			config.hide_requires = true;
+			break;
 		case OptionName::light_mode:
 			config.light_mode = true;
 			break;
