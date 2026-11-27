@@ -1506,6 +1506,9 @@ struct FormatDemangle<template_param> {
 
 		// missing template params can happen for lambdas with auto parameters
 		if (dv.compiler_dialect == CompilerDialect::clang) {
+
+			// FIXME: this will either resolve to "$T" or "auto" depending on context that we don't track
+			//return StringType(formatter.decorate(Decoration::generic_italic, "$T"));
 			return StringType(formatter.decorate(Decoration::type_keyword, "auto"));
 		}
 		if (*p == "T_" or (*p == "T" and res.comps.size() == 2 and std::holds_alternative<std::string_view>(res.comps[1]))) {
@@ -1523,6 +1526,10 @@ struct FormatDemangle<template_param> {
 					}
 				}
 			}
+		}
+
+		if (dv.compiler_dialect == CompilerDialect::gcc) {
+			return StringType(formatter.decorate(Decoration::generic_italic, "$T0"));
 		}
 		return std::unexpected(ParseError::no_matching_element);
 		return StringType("T?"s);
@@ -1572,7 +1579,7 @@ struct FormatDemangle<template_param> {
 
 		// missing template params can happen for lambdas with auto parameters
 		if (dv.compiler_dialect == CompilerDialect::clang) {
-			return StringType(formatter.decorate(Decoration::type_keyword, "auto"));
+			return StringType(formatter.decorate(Decoration::generic_italic, "$N"));
 		}
 		if (*p == "T_") {
 			return formatter.decorate(Decoration::type_keyword, "auto") + ":1"s;
@@ -1589,6 +1596,9 @@ struct FormatDemangle<template_param> {
 					}
 				}
 			}
+		}
+		if (dv.compiler_dialect == CompilerDialect::gcc) {
+			return StringType(formatter.decorate(Decoration::generic_italic, "$N0"));
 		}
 		return std::unexpected(ParseError::no_matching_element);
 		return StringType("T?"s);
@@ -1859,14 +1869,14 @@ struct FormatDemangle<keyword_type_expression> {
 		const auto* q = std::get_if<ParseResult>(&res.comps[1]);
 		if (p and q) {
 			auto tmp0 = format_demangled(*p, subs, tp, dv, formatter, ps, skip, max_recursion);
-			if (tmp0) {
+			if (not tmp0) {
 				return tmp0;
 			}
 			auto tmp1 = format_demangled(*q, subs, tp, dv, formatter, ps, skip, max_recursion);
 			if (not tmp1) {
 				return tmp1;
 			}
-			return *tmp0 + "(" + *tmp1 + ")";
+			return *tmp0 + " (" + *tmp1 + ")";
 		}
 		return StringType(make_error());
 	}
@@ -1946,7 +1956,10 @@ struct FormatDemangle<keyword_expression> {
 			if (not tmp1) {
 				return tmp1;
 			}
-			return *tmp0 + "(" + *tmp1 + ")";
+			if (dv.compiler_dialect == CompilerDialect::gcc) {
+				return *tmp0 + " " + *tmp1;
+			}
+			return *tmp0 + " (" + *tmp1 + ")";
 		}
 		return StringType(make_error());
 	}
@@ -2433,7 +2446,6 @@ std::expected<typename Formatter::value_type, ParseError> print_template_args(co
 	for (const auto& c : res.comps) {
 		if (const auto* p = std::get_if<ParseResult>(&c); p) {
 			if (p->type == requires_clause) {
-				params += ' ';
 				auto ntt = tp;
 				auto nt = collect_tp(res);
 				ntt.add(std::move(nt));
@@ -2441,6 +2453,10 @@ std::expected<typename Formatter::value_type, ParseError> print_template_args(co
 				if (not ctmp) {
 					return ctmp;
 				}
+				if (not ctmp->empty()) {
+					params += ' ';
+				}
+
 				auto& tmp = *ctmp;
 				params += tmp;
 				continue;
@@ -2785,6 +2801,29 @@ struct FormatDemangle<vtt> {
 };
 
 template <>
+struct FormatDemangle<template_parameter_object> {
+	template <typename Formatter>
+	static std::expected<typename Formatter::value_type, ParseError> form(const ParseResult& res, const SubstitutionTableView& subs, const NestedTemplateParams& tp, const DemanglingDialect& dv, Formatter& formatter, PackSelector ps, const SkipSpec& skip, RecursionLimit max_recursion) {
+		using StringType = typename Formatter::value_type;
+		if (max_recursion == 0) {
+			return std::unexpected(ParseError::recursion_reached);
+		}
+		--max_recursion;
+
+		for (const auto& c : res.comps) {
+			if (const auto* p = std::get_if<ParseResult>(&c); p) {
+				auto tmp = format_demangled(*p, subs, tp, dv, formatter, ps, skip, max_recursion);
+				if (not tmp) {
+					return tmp;
+				}
+				return "template parameter object " + formatter.decorate(Decoration::noise, "for") + " " + *tmp;
+			}
+		}
+		return StringType(make_error());
+	}
+};
+
+template <>
 struct FormatDemangle<nonvirtual_thunk> {
 	template <typename Formatter>
 	static std::expected<typename Formatter::value_type, ParseError> form(const ParseResult& res, const SubstitutionTableView& subs, const NestedTemplateParams& tp, const DemanglingDialect& dv, Formatter& formatter, PackSelector ps, const SkipSpec& skip, RecursionLimit max_recursion) {
@@ -3012,6 +3051,8 @@ struct FormatDemangle<lambda_sig> {
 		}
 
 		auto ntt = tp;
+		size_t tn_count = 0;
+		size_t ty_count = 0;
 		if (pskip > 0) {
 			TemplateParams tpb;
 			result += formatter.decorate(Decoration::template_brackets, "<");
@@ -3022,11 +3063,49 @@ struct FormatDemangle<lambda_sig> {
 				const auto* x = std::get_if<ParseResult>(&res.comps[i]);
 				tpb.entries.emplace_back(*x);
 				Stacked<StringType> stack;
-				auto tmp = compose(format_demangled_type(*x, subs, tp, dv, formatter, stack, ps, skip, max_recursion));
-				if (not tmp) {
-					return tmp;
+
+				if (x->type == template_param_decl_llvm and x->comps.size() == 2 and std::get_if<std::string_view>(x->comps.data()) and *std::get_if<std::string_view>(x->comps.data()) == "Tn") {
+					const auto* y = std::get_if<ParseResult>(x->comps.data() + 1);
+					auto tmp = compose(format_demangled_type(*y, subs, tp, dv, formatter, stack, ps, skip, max_recursion));
+					if (not tmp) {
+						return tmp;
+					}
+					result += *tmp + " " + formatter.decorate(Decoration::generic_italic, "$N");
+					if (dv.compiler_dialect == CompilerDialect::clang) {
+						if (tn_count > 0) {
+							result += fmt::format("{}", tn_count - 1);
+						}
+					} else {
+						result += fmt::format("{}", tn_count);
+					}
+
+					tn_count++;
+					if (dv.compiler_dialect == CompilerDialect::gcc) {
+						ty_count++;
+					}
+
+				} else if (x->type == template_param_decl_llvm and x->comps.size() == 1 and std::get_if<std::string_view>(x->comps.data()) and *std::get_if<std::string_view>(x->comps.data()) == "Ty") {
+					result += formatter.decorate(Decoration::keyword, "typename") + " " + formatter.decorate(Decoration::generic_italic, "$T");
+					if (dv.compiler_dialect == CompilerDialect::clang) {
+						if (ty_count > 0) {
+							result += fmt::format("{}", ty_count - 1);
+						}
+					} else {
+						result += fmt::format("{}", ty_count);
+					}
+
+					ty_count++;
+					if (dv.compiler_dialect == CompilerDialect::gcc) {
+						tn_count++;
+					}
+
+				} else {
+					auto tmp = compose(format_demangled_type(*x, subs, tp, dv, formatter, stack, ps, skip, max_recursion));
+					if (not tmp) {
+						return tmp;
+					}
+					result += *tmp;
 				}
-				result += *tmp;
 			}
 			result += formatter.decorate(Decoration::template_brackets, ">");
 			ntt.add(std::move(tpb));
@@ -4117,6 +4196,9 @@ struct FormatDemangle<requires_clause> {
 			return std::unexpected(ParseError::recursion_reached);
 		}
 		--max_recursion;
+		if (dv.hide_requirements) {
+			return {};
+		}
 		for (const auto& c : res.comps) {
 			const auto* p = std::get_if<ParseResult>(&c);
 			if (p) {
@@ -4368,6 +4450,27 @@ struct FormatDemangle<expression> {
 				result += ')';
 				return result;
 			}
+		}
+
+		if (vl.size() == 1 and vl[0] == "tl" and v.size() >= 1) {
+			auto tmp = format_demangled(*v[0], subs, tp, dv, formatter, ps, skip, max_recursion);
+			if (not tmp) {
+				return tmp;
+			}
+			auto result = *tmp + "{";
+			for (size_t k = 0; k < v.size() - 1; k++) {
+				if (k > 0) {
+					result += ", ";
+				}
+				auto t = format_demangled(*v[1 + k], subs, tp, dv, formatter, ps, skip, max_recursion);
+				if (not t) {
+					return t;
+				}
+				result += *t;
+			}
+
+			result += "}";
+			return result;
 		}
 
 		return StringType(make_error());
@@ -5083,6 +5186,8 @@ std::expected<typename Formatter::value_type, ParseError> format_demangled(const
 		return format_demangledp<requirement>(res, subs, tp, dv, formatter, ps, skip, max_recursion);
 	case constrained_friend:
 		return format_demangledp<constrained_friend>(res, subs, tp, dv, formatter, ps, skip, max_recursion);
+	case template_parameter_object:
+		return format_demangledp<template_parameter_object>(res, subs, tp, dv, formatter, ps, skip, max_recursion);
 	case type:
 	case builtin_type:
 	case qualified_type: {
@@ -5124,6 +5229,23 @@ std::expected<typename Formatter::value_type, ParseError> format_demangled(const
 		}
 
 		return result;
+	}
+
+	if (res.comps.size() == 2 and res.type == ProductionType::template_param_decl_llvm) {
+		const auto* l = std::get_if<std::string_view>(res.comps.data());
+		const auto* p = std::get_if<ParseResult>(res.comps.data() + 1);
+		if (l and p and *l == "Tn") {
+			if (dv.compiler_dialect == CompilerDialect::gcc) {
+				return formatter.decorate(Decoration::generic_italic, "$N0");
+			}
+			return formatter.decorate(Decoration::generic_italic, "$N");
+			if (p->type == ProductionType::type) {
+				Stacked<StringType> pstack;
+				return compose(format_demangled_type(*p, subs, tp, dv, formatter, pstack, ps, skip, max_recursion));
+			} else {
+				return format_demangled(*p, subs, tp, dv, formatter, ps, skip, max_recursion);
+			}
+		}
 	}
 
 	return StringType(make_error());

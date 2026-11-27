@@ -38,6 +38,11 @@ SkipSpec get_relative_names_from_nested_name(const ParseResult& res) {
 						a.demangled_parts.emplace_back(l);
 					}
 				}
+			} else if (p and p->type == ProductionType::substitution and p->comps.size() == 1) {
+				const auto* l = std::get_if<std::string_view>(p->comps.data());
+				if (l and l->size() == 2 and (*l)[0] == 'S' and (*l)[1] != '_') {
+					a.demangled_parts.emplace_back("std");
+				}
 			}
 		}
 	}

@@ -67,6 +67,8 @@ DemanglingDialect FiltAnalyzerConfig::make_dialect() const {
 		dv.resolve_function_signatures = false;
 	}
 
+	dv.hide_requirements = config.hide_requires;
+
 	dv.max_function_parameters = config.function_params;
 	dv.max_template_parameters = config.template_params;
 	dv.relative_names = config.relative;

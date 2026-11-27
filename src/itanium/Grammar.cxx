@@ -143,6 +143,7 @@ void add_special_rules(ProductionGrammar& rules) {
 	rules.add_rule<typeinfo>("TI", type);
 	rules.add_rule<typeinfo_name_object>("TS", type);
 	rules.add_rule<construction_vtable>("TC", type, nonneg_number, "_", type);
+	rules.add_rule<template_parameter_object>("TA", template_arg);
 
 	rules.add_rule<special_object>(vtable);
 	rules.add_rule<special_object>(vtt);
@@ -152,6 +153,7 @@ void add_special_rules(ProductionGrammar& rules) {
 	rules.add_rule<special_object>(nonvirtual_thunk);
 	rules.add_rule<special_object>(virtual_thunk);
 	rules.add_rule<special_object>(virtual_covariant_thunk);
+	rules.add_rule<special_object>(template_parameter_object);
 
 	rules.add_rule<nonvirtual_thunk>("Th", nv_offset, "_", encoding);
 	rules.add_rule<virtual_thunk>("Tv", v_offset, "_", encoding);
@@ -316,6 +318,10 @@ void add_template_parameter_rules(ProductionGrammar& rules) {
 	rules.add_rule<template_param>(template_param_decl_llvm);
 	rules.add_rule<template_param_decl_llvm>("Ty");
 	rules.add_rule<template_param_decl_llvm>("Tn", type);
+
+	rules.add_rule<template_arg>("TnDaX", expression, "E");
+	rules.add_rule<template_arg>("TnDa", expr_primary);
+
 	rules.add_rule<template_param_decl_llvm>("TtE");
 	rules.add_rule<template_param_decl_llvm>("Tt", rep(template_param_decl_llvm), "E");
 	rules.add_rule<template_param_decl_llvm>("Tp", template_param_decl_llvm);
