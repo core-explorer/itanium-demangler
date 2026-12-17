@@ -1,4 +1,6 @@
 name: Test building
+permissions:
+  contents: read
 run-name: test building macos
 on: [push]
 jobs:

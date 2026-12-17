@@ -1,4 +1,6 @@
 name: Test building
+permissions:
+  contents: read
 run-name: test building alpine linux
 on: [push, pull_request]
 

@@ -1,4 +1,6 @@
 name: Test building
+permissions:
+  contents: read
 run-name: test building gcc x86_64
 on: [push, pull_request]
 

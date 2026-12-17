@@ -1,4 +1,6 @@
 name: Test building
+permissions:
+  contents: read
 run-name: test building freebsd
 on: [push, pull_request]
 

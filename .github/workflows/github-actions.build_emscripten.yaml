@@ -1,4 +1,6 @@
 name: Test building
+permissions:
+  contents: read
 run-name: test building emscripten
 on: [push, pull_request]
 
