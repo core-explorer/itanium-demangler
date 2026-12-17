@@ -1506,7 +1506,6 @@ struct FormatDemangle<template_param> {
 
 		// missing template params can happen for lambdas with auto parameters
 		if (dv.compiler_dialect == CompilerDialect::clang) {
-
 			// FIXME: this will either resolve to "$T" or "auto" depending on context that we don't track
 			//return StringType(formatter.decorate(Decoration::generic_italic, "$T"));
 			return StringType(formatter.decorate(Decoration::type_keyword, "auto"));

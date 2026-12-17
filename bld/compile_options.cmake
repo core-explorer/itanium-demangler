@@ -29,7 +29,7 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Emscripten")
-	set(CMAKE_CXX_FLAGS_DEBUG "-gsource-map -O0 -fno-omit-frame-pointer")
+	set(CMAKE_CXX_FLAGS_DEBUG "-gsource-map -g3 -O0 -fno-omit-frame-pointer")
 	set(CMAKE_CXX_FLAGS_MINSIZEREL "-DNDEBUG -Oz")
 else()
 	set(CMAKE_CXX_FLAGS_DEBUG "-g3 -O0 -fno-omit-frame-pointer")
